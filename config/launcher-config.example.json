@@ -21,13 +21,13 @@
   "launch": {
     "console": "series-s",
     "resolution": "default",
-    "skipIntro": true,
+    "skipIntro": false,
     "streamBudget": null,
     "cardBudget": null,
     "keptMipsMb": null,
     "ultimateEdition": false,
     "viceCityPack": false,
-    "dlssPreset": "K",
+    "dlssPreset": "default",
     "dlssInt8": "off",
     "rt": "hardware",
     "mipBias": null,
@@ -38,7 +38,7 @@
     "hidePipelineBanner": false,
     "autoMinimize": true,
     "gameLanguage": "auto",
-    "ultrawide": true,
+    "ultrawide": false,
     "disableNativeMods": false,
     "allowTearing": true,
     "vsync": false,
@@ -57,7 +57,7 @@
   },
   "activeProfile": "Profile 1",
   "profiles": {
-    "Potato (Mission)": {
+    "Potato": {
       "launch": {
         "console": "series-s",
         "resolution": "1280x720",

@@ -1,53 +1,48 @@
 # Zünder Launcher
 
-Custom Linux-native launcher layer and multi-backend wrapper for GTA VI on Linux (`Tequila`, `LarpCity`, and `VODKA Classic`), featuring a pure-black + purple (`#a855f7`) Obsidian theme, animated ZÜNDER splash, Tequila UI QoL tools, and ready-to-use profiles.
+Linux-native launcher setup for GTA VI (`game_scarlett_master.exe`) with multi-backend switching (`LarpCity`, `Tequila`, `VODKA Classic`), custom theme, and a `Potato` fallback profile.
 
-## Features Included
+## Requirements
 
-- **Multi-Backend Switcher (`Launch with:`)** inside the **Play** menu:
-  - **Tequila**
-  - **LarpCity**
-  - **VODKA Classic**
-- **Tequila-inspired UI Tools** inside the **Play** menu:
-  - **Clear shader cache** (1-click cleanup of `vodka` / `larp` shader & pipeline caches)
-  - **Debug / Env overrides** (`LARP_MESH_PACK=0`, `LARP_DRIVER_CACHE_TRIM=1`, `LARP_PC_KEPT_BY_ROOM=1`, `LARP_FAST_DEFAULTS=1`, plus custom `KEY=VALUE` lines saved to `~/.config/vodka/zund-env.conf`)
-- **Custom Zünder Branding & Theme**:
-  - Animated palm-tree-U + coconuts loadup splash & `ZÜNDER BY SIEGE` branding
-  - Forced `#000000` + `#a855f7` default theme
-  - `Natrium` & `GitHub Sponsor (@natriumtechnologies)` sidebar cards
-  - Custom `zund-launcher` & `gta6` desktop icons + `.desktop` entries
-- **Pre-configured Profiles** (`config/launcher-config.example.json`):
-  - **`Profile 1`**: Balanced quality + stability (`series-s`, hardware RT, DLSS Preset K, automatic stream budget)
-  - **`Potato (Mission)`**: Ultra-low settings for getting past heavy scripted prestream missions
-- **CLI Direct Launchers**:
-  - `zund-launcher` / `zunder-launcher` — GUI launcher
-  - `gta6` — direct VODKA Classic launch (`--prepare` supported)
-  - `larp-gta6` — direct LarpCity launch
-- **Optional KDE Plasma 6 Window Theme** (`aurorae/Zunder/`):
-  - 1:1 pure-black `#000000` Zünder window decoration with top-left app icon and minimal `– □ ×` controls.
+- Linux x86_64 with a **Mesh Shader (SM 6.6)** capable GPU (RTX 20-series+ / RX 6000+ / Intel Arc) and current Vulkan drivers (`nvidia-smi` working)
+- `gcc`, `curl`, `unzip`, `python3`, and `umu-run` + `GE-Proton`
+- Base `vodka-launcher` binary placed at `~/.local/share/vodka/runtime/vodka-launcher` (and symlinked to `zund-launcher`)
 
-## Quick Setup
-
-1. Make sure you have `gcc`, `curl`, `unzip`, `python3`, and `umu-run` / Proton installed, plus the base `vodka-launcher` binary in `~/.local/share/vodka/runtime/vodka-launcher` (and symlinked as `zund-launcher`).
-2. Clone this repo and run the installer:
+## Install
 
 ```bash
-git clone <your-private-repo-url> zunder-launcher
+git clone https://github.com/NatriumTechnologies/zunder-launcher.git
 cd zunder-launcher
 chmod +x install.sh
 ./install.sh
 ```
 
-3. Open **Zünder Launcher** from your app menu or run:
+The installer compiles `zund-brand.so`, installs `zund-launcher` / `gta6` / `larp-gta6` into `~/.local/bin/`, creates `.desktop` shortcuts, sets up `launcher-config.json`, and offers to download **LarpCity v1.4.3** / **Tequila v1.1.0** and install the optional KDE Plasma window theme.
+
+Launch from your app menu (**Zünder Launcher**) or run:
 
 ```bash
 zund-launcher
 ```
 
-## Layout
+## How to Use
 
-- `src/zund-brand.c` — `LD_PRELOAD` WebKitGTK/GTK3 customization & UI feature injection
-- `bin/` — `zund-launcher`, `vodka-launcher`, `gta6`, `larp-gta6`
-- `config/launcher-config.example.json` — default `Profile 1` + `Potato (Mission)` config template
-- `assets/` — Zünder, GTA VI, and Natrium icons
-- `aurorae/Zunder/` — optional KDE Plasma 6 window decoration theme
+- **First launch:** Go to **Settings → Folders** and point **Game folder** to your `GTA6.Xbox...` directory, then run **Play ▾ → Prepare shaders only** once.
+- **Switching backends:** Click the **`^`** arrow next to **Play** → **Launch with:** and pick **LarpCity**, **Tequila**, or **VODKA Classic**.
+- **Potato mode:** Select **`Potato`** in **Settings Profile** if a scripted prestream or heavy mission crashes on 6–8 GB VRAM cards, then switch back to **`Profile 1`** afterward.
+- **In-game hotkeys:**
+  - `F9` — Performance / VRAM overlay
+  - `F10` — In-game graphics & upscaler menu
+  - `V` — Toggle first-person / third-person camera
+- **CLI shortcuts:** `gta6` (VODKA Classic, `--prepare` supported) and `larp-gta6` (LarpCity).
+
+## Troubleshooting
+
+- **`exit status: 78` / "unsupported GPU: does not support mesh shaders":** Your dedicated GPU isn't being used or fell off the PCIe bus (common after sleep/suspend). Check `nvidia-smi`; if it errors, reboot.
+- **`0x80000003` at `+0x2279daa` (streaming deadlock):** Do not set a manual `streamBudget` or `keptMipsMb` cap below automatic default (`null`). If it still happens in a mission, switch to the **`Potato`** profile.
+- **Stale shaders after updating LarpCity / Tequila:** Open **Play ▾ → Clear shader cache**, then run **Prepare shaders only**.
+- **Logs & Configs:**
+  - Launcher config: `~/.config/vodka/launcher-config.json`
+  - Custom env overrides: `~/.config/vodka/zund-env.conf` (editable via **Play ▾ → Debug / Env overrides**)
+  - Launcher log: `~/.config/vodka/logs/launcher.log`
+  - Game crash log: `~/.local/share/vodka/data/7952987A/crashes.log`
