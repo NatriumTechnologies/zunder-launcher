@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""
+Zünder Launcher & Backend Auto-Updater
+Checks & updates Zünder, LarpCity, and Tequila (skips discontinued VODKA).
+"""
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.request
+from pathlib import Path
+
+HOME = Path.home()
+ZUND_REPO_CANDIDATES = [
+    HOME / ".local/share/zunder-repo",
+    Path("/home/siege/.gemini/antigravity/scratch/zunder-launcher"),
+]
+LARP_RUNTIME = HOME / ".local/share/larp/runtime"
+TEQUILA_RUNTIME = HOME / ".local/share/tequila/runtime"
+TEQUILA_VER_FILE = HOME / ".local/share/tequila/VERSION"
+
+
+def fetch_json(url: str, timeout: int = 8) -> dict | None:
+    req = urllib.request.Request(url, headers={"User-Agent": "zund-update/1.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8", errors="replace"))
+    except Exception:
+        return None
+
+
+def find_zund_repo() -> Path | None:
+    for p in ZUND_REPO_CANDIDATES:
+        if (p / ".git").is_dir():
+            return p
+    return None
+
+
+def check_zunder() -> dict:
+    repo = find_zund_repo()
+    current = "unknown"
+    latest = "unknown"
+    up_to_date = True
+    if repo:
+        try:
+            current = subprocess.check_output(
+                ["git", "-C", str(repo), "rev-parse", "--short", "HEAD"],
+                text=True, stderr=subprocess.DEVNULL
+            ).strip()
+            cmd = ["git", "-C", str(repo)]
+            if shutil.which("gh"):
+                cmd += ["-c", "credential.helper=!gh auth git-credential"]
+            cmd += ["ls-remote", "origin", "refs/heads/main"]
+            env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+            out = subprocess.check_output(
+                cmd, text=True, stderr=subprocess.DEVNULL, timeout=8, env=env
+            ).strip()
+            if out:
+                latest = out.split()[0][:7]
+                up_to_date = (current == latest)
+        except Exception:
+            if shutil.which("gh"):
+                try:
+                    latest = subprocess.check_output(
+                        ["gh", "api", "repos/NatriumTechnologies/zunder-launcher/commits/main", "--jq", ".sha[:7]"],
+                        text=True, stderr=subprocess.DEVNULL, timeout=8
+                    ).strip()
+                    if latest:
+                        up_to_date = (current == latest)
+                except Exception:
+                    pass
+    return {
+        "id": "zunder",
+        "name": "Zünder Launcher",
+        "current": current,
+        "latest": latest,
+        "upToDate": up_to_date,
+    }
+
+
+def check_larpcity() -> dict:
+    current = "not installed"
+    build_txt = LARP_RUNTIME / "Larp/BUILD.txt"
+    if build_txt.is_file():
+        txt = build_txt.read_text(errors="replace")
+        m = re.search(r"LarpCity\s+(v[0-9]+\.[0-9]+[^\s]*)", txt)
+        if m:
+            current = m.group(1).replace("-linux", "")
+    data = fetch_json("https://git.larpcity.xyz/api/v1/repos/larpcity/larp/releases/latest")
+    latest = data.get("tag_name", "unknown") if data else "unknown"
+    download_url = ""
+    if data:
+        for a in data.get("assets", []):
+            if a.get("name", "").endswith("linux-linux-FULL.zip"):
+                download_url = a.get("browser_download_url", "")
+                break
+    up_to_date = (latest == "unknown") or (current == latest)
+    return {
+        "id": "larp",
+        "name": "LarpCity",
+        "current": current,
+        "latest": latest,
+        "upToDate": up_to_date,
+        "url": download_url,
+    }
+
+
+def check_tequila() -> dict:
+    current = "not installed"
+    if TEQUILA_VER_FILE.is_file():
+        current = TEQUILA_VER_FILE.read_text().strip()
+    elif (TEQUILA_RUNTIME / "CHANGELOG.md").is_file():
+        txt = (TEQUILA_RUNTIME / "CHANGELOG.md").read_text(errors="replace")
+        m = re.search(r"^##\s+(v[0-9]+\.[0-9]+\.[0-9]+)", txt, re.M)
+        if m:
+            current = m.group(1)
+    data = fetch_json("https://api.github.com/repos/recompdev/tequila/releases/latest")
+    latest = data.get("tag_name", "unknown") if data else "unknown"
+    download_url = ""
+    if data:
+        for a in data.get("assets", []):
+            if a.get("name", "") == "tequila-win64.zip":
+                download_url = a.get("browser_download_url", "")
+                break
+    up_to_date = (latest == "unknown") or (current == latest)
+    return {
+        "id": "tequila",
+        "name": "Tequila",
+        "current": current,
+        "latest": latest,
+        "upToDate": up_to_date,
+        "url": download_url,
+    }
+
+
+def check_all() -> dict:
+    return {
+        "items": [
+            check_zunder(),
+            check_larpcity(),
+            check_tequila(),
+            {
+                "id": "vodka",
+                "name": "VODKA Classic",
+                "current": "0.7.7",
+                "latest": "discontinued",
+                "upToDate": True,
+                "note": "Taken down (skipped)",
+            },
+        ]
+    }
+
+
+def download_and_extract(url: str, dest: Path) -> None:
+    dest.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(suffix=".zip", delete=False) as tf:
+        tmp_zip = Path(tf.name)
+    try:
+        subprocess.check_call(["curl", "-fSL", url, "-o", str(tmp_zip)])
+        subprocess.check_call(["unzip", "-oq", str(tmp_zip), "-d", str(dest)])
+    finally:
+        tmp_zip.unlink(missing_ok=True)
+
+
+def apply_updates(relaunch: bool = False) -> int:
+    info = check_all()
+    updated_any = False
+    for item in info["items"]:
+        if item["upToDate"]:
+            print(f"[{item['name']}] up to date ({item['current']})")
+            continue
+        if item["id"] == "zunder":
+            repo = find_zund_repo()
+            if repo:
+                print(f"[Zünder] updating {item['current']} -> {item['latest']}...")
+                try:
+                    subprocess.check_call(["git", "-C", str(repo), "pull", "--ff-only", "origin", "main"])
+                except subprocess.CalledProcessError:
+                    if shutil.which("gh"):
+                        subprocess.check_call(
+                            ["git", "-C", str(repo), "-c", "credential.helper=!gh auth git-credential", "pull", "--ff-only", "origin", "main"]
+                        )
+                    else:
+                        raise
+                subprocess.check_call(["bash", str(repo / "install.sh"), "--non-interactive"])
+                updated_any = True
+        elif item["id"] == "larp" and item.get("url"):
+            print(f"[LarpCity] updating {item['current']} -> {item['latest']}...")
+            download_and_extract(item["url"], LARP_RUNTIME)
+            for sh in (LARP_RUNTIME / "Larp/linux").glob("*.sh"):
+                sh.chmod(0o755)
+            launcher_bin = LARP_RUNTIME / "Larp/larpcity-launcher"
+            if launcher_bin.is_file():
+                launcher_bin.chmod(0o755)
+            updated_any = True
+        elif item["id"] == "tequila" and item.get("url"):
+            print(f"[Tequila] updating {item['current']} -> {item['latest']}...")
+            download_and_extract(item["url"], TEQUILA_RUNTIME)
+            TEQUILA_VER_FILE.parent.mkdir(parents=True, exist_ok=True)
+            TEQUILA_VER_FILE.write_text(item["latest"] + "\n")
+            updated_any = True
+
+    if relaunch:
+        print("Relaunching Zünder Launcher...")
+        subprocess.run(["pkill", "-x", "zund-launcher"], stderr=subprocess.DEVNULL)
+        subprocess.run(["pkill", "-f", "vodka-launcher"], stderr=subprocess.DEVNULL)
+        subprocess.Popen(
+            ["bash", "-c", f"sleep 0.7 && exec {HOME / '.local/bin/zund-launcher'} >/dev/null 2>&1"],
+            start_new_session=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    elif not updated_any:
+        print("Everything is already up to date.")
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--check-json", action="store_true")
+    ap.add_argument("--apply", action="store_true")
+    ap.add_argument("--relaunch", action="store_true")
+    args = ap.parse_args()
+
+    if args.check_json:
+        print(json.dumps(check_all()))
+        return 0
+    if args.apply:
+        return apply_updates(relaunch=args.relaunch)
+
+    data = check_all()
+    for it in data["items"]:
+        note = f" ({it['note']})" if it.get("note") else ""
+        status = "up to date" if it["upToDate"] else f"update available -> {it['latest']}"
+        print(f"{it['name']}: {it['current']} — {status}{note}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

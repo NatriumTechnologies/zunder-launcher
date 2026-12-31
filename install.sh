@@ -2,6 +2,10 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+NON_INTERACTIVE=0
+if [ "${1:-}" = "--non-interactive" ]; then
+  NON_INTERACTIVE=1
+fi
 BIN_DIR="$HOME/.local/bin"
 APP_DIR="$HOME/.local/share/applications"
 ICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"
@@ -30,6 +34,7 @@ install -m 755 "$REPO_DIR/bin/zund-launcher" "$BIN_DIR/zund-launcher"
 install -m 755 "$REPO_DIR/bin/vodka-launcher" "$BIN_DIR/vodka-launcher"
 install -m 755 "$REPO_DIR/bin/gta6" "$BIN_DIR/gta6"
 install -m 755 "$REPO_DIR/bin/larp-gta6" "$BIN_DIR/larp-gta6"
+install -m 755 "$REPO_DIR/bin/zund-update" "$BIN_DIR/zund-update"
 ln -sf zund-launcher "$BIN_DIR/zunder-launcher"
 
 install -m 644 "$REPO_DIR/assets/zund-launcher.png" "$ICON_DIR/zund-launcher.png"
@@ -97,7 +102,7 @@ fi
 
 if [ ! -f "$CFG_DIR/launcher-config.json" ]; then
   GAME_DIR="${GTA6_DIR:-}"
-  if [ -z "$GAME_DIR" ]; then
+  if [ -z "$GAME_DIR" ] && [ "$NON_INTERACTIVE" -eq 0 ]; then
     read -r -p "Path to GTA VI folder (or press Enter to set later in UI): " GAME_DIR || true
   fi
   python3 -c "
@@ -110,7 +115,7 @@ with open('$CFG_DIR/launcher-config.json', 'w') as f:
 " "$GAME_DIR"
 fi
 
-if [ ! -f "$LARP_RUNTIME/Larp/bin/larp.exe" ]; then
+if [ ! -f "$LARP_RUNTIME/Larp/bin/larp.exe" ] && [ "$NON_INTERACTIVE" -eq 0 ]; then
   read -r -p "Download LarpCity v1.4.3 Linux runtime? [y/N]: " dl_larp || true
   if [[ "${dl_larp:-}" =~ ^[Yy]$ ]]; then
     mkdir -p "$LARP_RUNTIME"
@@ -121,7 +126,7 @@ if [ ! -f "$LARP_RUNTIME/Larp/bin/larp.exe" ]; then
   fi
 fi
 
-if [ ! -f "$TEQUILA_RUNTIME/tequila.exe" ]; then
+if [ ! -f "$TEQUILA_RUNTIME/tequila.exe" ] && [ "$NON_INTERACTIVE" -eq 0 ]; then
   read -r -p "Download Tequila v1.1.0 runtime? [y/N]: " dl_teq || true
   if [[ "${dl_teq:-}" =~ ^[Yy]$ ]]; then
     mkdir -p "$TEQUILA_RUNTIME"
@@ -137,7 +142,7 @@ update-desktop-database "$APP_DIR" 2>/dev/null || true
 gtk-update-icon-cache -f -t "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
 command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 --noincremental 2>/dev/null || true
 
-if command -v kwriteconfig6 >/dev/null 2>&1; then
+if command -v kwriteconfig6 >/dev/null 2>&1 && [ "$NON_INTERACTIVE" -eq 0 ]; then
   read -r -p "Install Zünder pure-black KDE window decoration theme too? [y/N]: " inst_kde || true
   if [[ "${inst_kde:-}" =~ ^[Yy]$ ]]; then
     mkdir -p "$HOME/.local/share/aurorae/themes/Zunder"

@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include <dlfcn.h>
+#include <pthread.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -18,6 +19,55 @@ typedef void (*fn_gtk_set_title_t)(void *, const char *);
 typedef int (*fn_gtk_set_icon_from_file_t)(void *, const char *, void **);
 typedef void *(*fn_wv_new_ucm_t)(void *);
 typedef void (*fn_g_set_prgname_t)(const char *);
+typedef unsigned int (*fn_g_idle_add_t)(int (*)(void *), void *);
+typedef void (*fn_wk_eval_js_t)(void *, const char *, ssize_t, const char *, const char *, void *, void *, void *);
+
+static void *g_webview = NULL;
+
+static int eval_js_idle_cb(void *data) {
+    char *js = (char *)data;
+    if (g_webview && js) {
+        fn_wk_eval_js_t eval_fn = (fn_wk_eval_js_t)dlsym(RTLD_DEFAULT, "webkit_web_view_evaluate_javascript");
+        if (eval_fn) {
+            eval_fn(g_webview, js, -1, NULL, NULL, NULL, NULL, NULL);
+        }
+    }
+    free(js);
+    return 0;
+}
+
+static void *check_updates_thread(void *arg) {
+    (void)arg;
+    const char *home = getenv("HOME");
+    if (!home) home = "/tmp";
+    char cmd[512];
+    snprintf(cmd, sizeof(cmd), "\"%s/.local/bin/zund-update\" --check-json 2>/dev/null", home);
+    char buf[8192];
+    buf[0] = '\0';
+    FILE *fp = popen(cmd, "r");
+    if (fp) {
+        size_t total = 0;
+        while (total + 1 < sizeof(buf)) {
+            size_t n = fread(buf + total, 1, sizeof(buf) - 1 - total, fp);
+            if (n == 0) break;
+            total += n;
+        }
+        buf[total] = '\0';
+        pclose(fp);
+    }
+    if (!buf[0]) snprintf(buf, sizeof(buf), "{\"items\":[]}");
+    char *js = (char *)malloc(strlen(buf) + 64);
+    if (js) {
+        sprintf(js, "window.__zundOnUpdates&&window.__zundOnUpdates(%s);", buf);
+        fn_g_idle_add_t idle_fn = (fn_g_idle_add_t)dlsym(RTLD_DEFAULT, "g_idle_add");
+        if (idle_fn) {
+            idle_fn(eval_js_idle_cb, js);
+        } else {
+            free(js);
+        }
+    }
+    return NULL;
+}
 
 static void get_backend_path(char *buf, size_t sz) {
     const char *home = getenv("HOME");
@@ -107,7 +157,20 @@ static void on_zund_action(void *ucm, void *js_result, void *user_data) {
     if (!val) return;
     char *s = to_str(val);
     if (!s) return;
-    if (strcmp(s, "clear_cache") == 0) {
+    if (strcmp(s, "check_updates") == 0) {
+        pthread_t th;
+        if (pthread_create(&th, NULL, check_updates_thread, NULL) == 0) {
+            pthread_detach(th);
+        }
+    } else if (strcmp(s, "apply_updates") == 0) {
+        const char *home = getenv("HOME");
+        if (home) {
+            char cmd[640];
+            snprintf(cmd, sizeof(cmd), "nohup \"%s/.local/bin/zund-update\" --apply --relaunch >/tmp/zund-update.log 2>&1 &", home);
+            int _rc = system(cmd);
+            (void)_rc;
+        }
+    } else if (strcmp(s, "clear_cache") == 0) {
         const char *home = getenv("HOME");
         if (home) {
             char d[512];
@@ -356,6 +419,58 @@ static const char *ZUND_JS =
     "      openDebugModal();\n"
     "    });\n"
     "    m.appendChild(dbg);\n"
+    "    var upd = document.createElement('div');\n"
+    "    upd.id = 'zund-check-updates-row';\n"
+    "    upd.setAttribute('role', 'menuitem');\n"
+    "    upd.style.cssText = 'display:flex;align-items:center;gap:8px;cursor:pointer;color:inherit;';\n"
+    "    upd.style.padding = pad; upd.style.fontSize = fsz; upd.style.fontWeight = fwt; upd.style.borderRadius = rad;\n"
+    "    upd.innerHTML = '<svg class=\"zund-lw-ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><polyline points=\"23 4 23 10 17 10\"/><path d=\"M20.49 15a9 9 0 1 1-2.12-9.36L23 10\"/></svg><span>Check for updates</span>';\n"
+    "    upd.addEventListener('click', function(e){\n"
+    "      e.stopPropagation();\n"
+    "      openUpdateModal();\n"
+    "    });\n"
+    "    m.appendChild(upd);\n"
+    "  }\n"
+    "  function openUpdateModal(){\n"
+    "    var old = document.getElementById('zund-update-modal');\n"
+    "    if(old) old.remove();\n"
+    "    var ov = document.createElement('div');\n"
+    "    ov.id = 'zund-update-modal';\n"
+    "    ov.style.cssText = 'position:fixed;inset:0;z-index:2147483640;background:rgba(0,0,0,0.75);display:flex;align-items:center;justify-content:center;font-family:Inter,system-ui,sans-serif;';\n"
+    "    var card = document.createElement('div');\n"
+    "    card.style.cssText = 'width:460px;max-width:92vw;background:#0a0a0c;border:1px solid #2c2c2c;border-radius:12px;padding:18px;color:#fff;box-shadow:0 20px 50px rgba(0,0,0,0.85);';\n"
+    "    card.innerHTML = '<div style=\"display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;\"><strong style=\"font-size:14px;\">Updates</strong><button id=\"zu-x\" style=\"background:none;border:none;color:#888;font-size:18px;cursor:pointer;\">×</button></div>'\n"
+    "      + '<div id=\"zu-list\" style=\"display:flex;flex-direction:column;gap:8px;margin-bottom:14px;font-size:12px;color:#a1a1aa;\">Checking latest versions...</div>'\n"
+    "      + '<div style=\"display:flex;justify-content:flex-end;gap:8px;\"><button id=\"zu-recheck\" style=\"background:#18181b;color:#fff;border:1px solid #2c2c2c;border-radius:8px;padding:6px 14px;cursor:pointer;font-size:12px;\">Recheck</button><button id=\"zu-apply\" disabled style=\"background:#a855f7;color:#fff;border:none;border-radius:8px;padding:6px 14px;cursor:pointer;font-size:12px;font-weight:600;opacity:0.5;\">Update & Relaunch</button></div>';\n"
+    "    ov.appendChild(card);\n"
+    "    document.body.appendChild(ov);\n"
+    "    var listEl = card.querySelector('#zu-list');\n"
+    "    var applyBtn = card.querySelector('#zu-apply');\n"
+    "    window.__zundOnUpdates = function(data){\n"
+    "      var items = (data && data.items) ? data.items : [];\n"
+    "      if(!items.length){ listEl.textContent = 'Could not check updates.'; return; }\n"
+    "      var anyOutdated = false;\n"
+    "      listEl.innerHTML = '';\n"
+    "      items.forEach(function(it){\n"
+    "        if(!it.upToDate) anyOutdated = true;\n"
+    "        var row = document.createElement('div');\n"
+    "        row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;background:#111;border:1px solid #222;border-radius:8px;padding:8px 10px;';\n"
+    "        var badge = it.note ? '<span style=\"color:#71717a;font-size:11px;\">' + it.note + '</span>' : (it.upToDate ? '<span style=\"color:#a855f7;font-size:11px;font-weight:600;\">Up to date</span>' : '<span style=\"color:#ffffff;background:#a855f7;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600;\">' + it.current + ' → ' + it.latest + '</span>');\n"
+    "        row.innerHTML = '<div><div style=\"color:#fff;font-weight:600;\">' + it.name + '</div><div style=\"color:#71717a;font-size:11px;\">Installed: ' + it.current + '</div></div>' + badge;\n"
+    "        listEl.appendChild(row);\n"
+    "      });\n"
+    "      applyBtn.disabled = !anyOutdated;\n"
+    "      applyBtn.style.opacity = anyOutdated ? '1' : '0.5';\n"
+    "      applyBtn.textContent = anyOutdated ? 'Update all & Relaunch' : 'All up to date';\n"
+    "    };\n"
+    "    function triggerCheck(){ listEl.textContent = 'Checking latest versions...'; applyBtn.disabled = true; applyBtn.style.opacity = '0.5'; try{ window.webkit.messageHandlers.zundAction.postMessage('check_updates'); }catch(err){} }\n"
+    "    card.querySelector('#zu-x').onclick = function(){ ov.remove(); };\n"
+    "    card.querySelector('#zu-recheck').onclick = triggerCheck;\n"
+    "    applyBtn.onclick = function(){\n"
+    "      applyBtn.disabled = true; applyBtn.textContent = 'Updating & relaunching...';\n"
+    "      try{ window.webkit.messageHandlers.zundAction.postMessage('apply_updates'); }catch(err){}\n"
+    "    };\n"
+    "    triggerCheck();\n"
     "  }\n"
     "  function openDebugModal(){\n"
     "    var old = document.getElementById('zund-debug-modal');\n"
@@ -440,6 +555,12 @@ static const char *ZUND_JS =
     "        p.dataset.zundBranded = '1';\n"
     "      } else if(/vodka/i.test(t) && !/\\/vodka|vodka\\.exe|vodka-launcher/i.test(t)){\n"
     "        n.nodeValue = t.replace(/vodka/ig, 'ZÜNDER');\n"
+    "      } else if(/^updates$/i.test(txt.trim())){\n"
+    "        el.dataset.zundCardPatched = '1';\n"
+    "        el.addEventListener('click', function(e){\n"
+    "          e.preventDefault(); e.stopPropagation();\n"
+    "          openUpdateModal();\n"
+    "        }, true);\n"
     "      }\n"
     "    }\n"
     "  }\n"
@@ -562,7 +683,9 @@ void *webkit_user_content_manager_new(void) {
 void *webkit_web_view_new_with_user_content_manager(void *ucm) {
     fn_wv_new_ucm_t real_fn = (fn_wv_new_ucm_t)dlsym(RTLD_NEXT, "webkit_web_view_new_with_user_content_manager");
     inject_into_ucm(ucm);
-    return real_fn ? real_fn(ucm) : NULL;
+    void *wv = real_fn ? real_fn(ucm) : NULL;
+    if (wv) g_webview = wv;
+    return wv;
 }
 
 void gtk_window_set_title(void *window, const char *title) {

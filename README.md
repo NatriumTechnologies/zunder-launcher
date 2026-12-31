@@ -34,7 +34,8 @@ zund-launcher
   - `F9` — Performance / VRAM overlay
   - `F10` — In-game graphics & upscaler menu
   - `V` — Toggle first-person / third-person camera
-- **CLI shortcuts:** `gta6` (VODKA Classic, `--prepare` supported) and `larp-gta6` (LarpCity).
+- **CLI shortcuts:** `gta6` (VODKA Classic, `--prepare` supported), `larp-gta6` (LarpCity), and `zund-update` (auto-updates Zünder, LarpCity, and Tequila, then relaunches).
+- **Auto-updates:** Click **Updates** in the sidebar (or **Play ▾ → Check for updates**) to check and install the newest Zünder, LarpCity, and Tequila builds and automatically reopen Zünder (`VODKA Classic` is skipped since it was taken down).
 
 ## Troubleshooting
 
