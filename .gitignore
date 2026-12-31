@@ -1,0 +1,6 @@
+*.so
+*.o
+*.zip
+*.log
+__pycache__/
+.DS_Store

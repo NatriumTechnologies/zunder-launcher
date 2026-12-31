@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+RUNTIME_DIR="$HOME/.local/share/vodka/runtime"
+GAME_DIR="/mnt/windows/Users/Admin/Desktop/GTA 6/GTA6.Xbox.v1.0.2.1-CYBERLEEK"
+GAME_EXE="$GAME_DIR/game_scarlett_master.exe"
+
+if [[ ! -f "$GAME_EXE" ]]; then
+  echo "Error: GTA VI executable not found at $GAME_EXE" >&2
+  echo "Make sure the Windows partition (/mnt/windows) is mounted." >&2
+  exit 1
+fi
+
+export PATH="$HOME/.local/bin:$PATH"
+export __NV_PRIME_RENDER_OFFLOAD=1
+export __VK_LAYER_NV_optimus=NVIDIA_only
+export PROTON_ENABLE_NVAPI=1
+export LARP_DLSS_PATH="$RUNTIME_DIR/dlss"
+export LARP_XESS_PATH="$RUNTIME_DIR/xess"
+export LARP_RT="${LARP_RT:-software}"
+export LARP_LOOP_SHAPE="${LARP_LOOP_SHAPE:-1}"
+
+cd "$RUNTIME_DIR"
+
+if [[ "${1:-}" == "--prepare" ]]; then
+  mode="${2:-full}"
+  exec bash linux/run.sh --prepare "$mode" "$GAME_DIR"
+fi
+
+if [[ $# -eq 0 ]]; then
+  exec bash linux/run.sh "$GAME_DIR" -- --console series-s -- -skipToIIS
+else
+  exec bash linux/run.sh "$GAME_DIR" -- "$@"
+fi

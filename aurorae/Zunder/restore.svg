@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="168" height="32" viewBox="0 0 168 32">
+  <g id="active-center">
+    <rect x="0" y="0" width="42" height="32" fill="none"/>
+    <rect x="15.5" y="13" width="7" height="7" fill="none" stroke="#a1a1aa" stroke-width="1.2"/>
+    <path d="M18 13V10.5H25V17.5H22.5" fill="none" stroke="#a1a1aa" stroke-width="1.2"/>
+  </g>
+  <g id="inactive-center">
+    <rect x="42" y="0" width="42" height="32" fill="none"/>
+    <rect x="57.5" y="13" width="7" height="7" fill="none" stroke="#666666" stroke-width="1.2"/>
+    <path d="M60 13V10.5H67V17.5H64.5" fill="none" stroke="#666666" stroke-width="1.2"/>
+  </g>
+  <g id="hover-center">
+    <rect x="84" y="0" width="42" height="32" fill="#141414"/>
+    <rect x="99.5" y="13" width="7" height="7" fill="none" stroke="#ffffff" stroke-width="1.2"/>
+    <path d="M102 13V10.5H109V17.5H106.5" fill="none" stroke="#ffffff" stroke-width="1.2"/>
+  </g>
+  <g id="pressed-center">
+    <rect x="126" y="0" width="42" height="32" fill="#222222"/>
+    <rect x="141.5" y="13" width="7" height="7" fill="none" stroke="#ffffff" stroke-width="1.2"/>
+    <path d="M144 13V10.5H151V17.5H148.5" fill="none" stroke="#ffffff" stroke-width="1.2"/>
+  </g>
+</svg>

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="168" height="32" viewBox="0 0 168 32">
+  <g id="active-center">
+    <rect x="0" y="0" width="42" height="32" fill="none"/>
+    <path d="M16 16H26" fill="none" stroke="#a1a1aa" stroke-width="1.2"/>
+  </g>
+  <g id="inactive-center">
+    <rect x="42" y="0" width="42" height="32" fill="none"/>
+    <path d="M58 16H68" fill="none" stroke="#666666" stroke-width="1.2"/>
+  </g>
+  <g id="hover-center">
+    <rect x="84" y="0" width="42" height="32" fill="#141414"/>
+    <path d="M100 16H110" fill="none" stroke="#ffffff" stroke-width="1.2"/>
+  </g>
+  <g id="pressed-center">
+    <rect x="126" y="0" width="42" height="32" fill="#222222"/>
+    <path d="M142 16H152" fill="none" stroke="#ffffff" stroke-width="1.2"/>
+  </g>
+</svg>

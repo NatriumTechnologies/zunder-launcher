@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+LARP_DIR="$HOME/.local/share/larp/runtime/Larp"
+GAME_EXE="/mnt/windows/Users/Admin/Desktop/GTA 6/GTA6.Xbox.v1.0.2.1-CYBERLEEK/game_scarlett_master.exe"
+
+if [[ ! -f "$GAME_EXE" ]]; then
+  echo "Error: GTA VI executable not found at $GAME_EXE" >&2
+  echo "Make sure the Windows partition (/mnt/windows) is mounted." >&2
+  exit 1
+fi
+
+export PATH="$HOME/.local/bin:$PATH"
+export __NV_PRIME_RENDER_OFFLOAD=1
+export __VK_LAYER_NV_optimus=NVIDIA_only
+
+cd "$LARP_DIR/linux"
+if [[ $# -eq 0 ]]; then
+  exec ./run.sh "$GAME_EXE" --console series-s
+else
+  exec ./run.sh "$GAME_EXE" "$@"
+fi

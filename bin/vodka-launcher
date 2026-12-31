@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export PATH="$HOME/.local/bin:$PATH"
+export __NV_PRIME_RENDER_OFFLOAD=1
+export __VK_LAYER_NV_optimus=NVIDIA_only
+export PROTON_ENABLE_NVAPI=1
+export WEBKIT_DISABLE_DMABUF_RENDERER=1
+export LARP_LOOP_SHAPE=1
+if [ -f "$HOME/.config/vodka/zund-env.conf" ]; then
+  set -a
+  . "$HOME/.config/vodka/zund-env.conf"
+  set +a
+fi
+export LD_PRELOAD="$HOME/.local/share/vodka/runtime/zund-brand.so${LD_PRELOAD:+:$LD_PRELOAD}"
+exec -a zund-launcher "$HOME/.local/share/vodka/runtime/zund-launcher" "$@"

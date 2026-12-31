@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+  <!-- Normal active decoration: pure #000000 with subtle 1px #141416 outer edge -->
+  <rect id="decoration-center" x="11" y="32" width="40" height="40" fill="#000000"/>
+  <g id="decoration-top">
+    <rect x="11" y="0" width="40" height="32" fill="#000000"/>
+    <rect x="11" y="0" width="40" height="1" fill="#141416"/>
+  </g>
+  <rect id="decoration-left" x="10" y="32" width="1" height="40" fill="#141416"/>
+  <rect id="decoration-right" x="51" y="32" width="1" height="40" fill="#141416"/>
+  <rect id="decoration-bottom" x="11" y="72" width="40" height="1" fill="#141416"/>
+  <g id="decoration-topleft">
+    <rect x="10" y="0" width="1" height="32" fill="#141416"/>
+  </g>
+  <g id="decoration-topright">
+    <rect x="51" y="0" width="1" height="32" fill="#141416"/>
+  </g>
+  <rect id="decoration-bottomleft" x="10" y="72" width="1" height="1" fill="#141416"/>
+  <rect id="decoration-bottomright" x="51" y="72" width="1" height="1" fill="#141416"/>
+
+  <!-- Maximized decoration -->
+  <rect id="decoration-maximized-center" x="70" y="32" width="40" height="40" fill="#000000"/>
+  <rect id="decoration-maximized-top" x="70" y="0" width="40" height="32" fill="#000000"/>
+</svg>
