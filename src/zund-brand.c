@@ -20,16 +20,18 @@ typedef int (*fn_gtk_set_icon_from_file_t)(void *, const char *, void **);
 typedef void *(*fn_wv_new_ucm_t)(void *);
 typedef void (*fn_g_set_prgname_t)(const char *);
 typedef unsigned int (*fn_g_idle_add_t)(int (*)(void *), void *);
-typedef void (*fn_wk_eval_js_t)(void *, const char *, ssize_t, const char *, const char *, void *, void *, void *);
+typedef void (*fn_wk_run_js_t)(void *, const char *, void *, void *, void *);
+typedef void (*fn_wk_load_uri_t)(void *, const char *);
+typedef void *(*fn_wk_get_ucm_t)(void *);
 
 static void *g_webview = NULL;
 
 static int eval_js_idle_cb(void *data) {
     char *js = (char *)data;
     if (g_webview && js) {
-        fn_wk_eval_js_t eval_fn = (fn_wk_eval_js_t)dlsym(RTLD_DEFAULT, "webkit_web_view_evaluate_javascript");
-        if (eval_fn) {
-            eval_fn(g_webview, js, -1, NULL, NULL, NULL, NULL, NULL);
+        fn_wk_run_js_t run_fn = (fn_wk_run_js_t)dlsym(RTLD_DEFAULT, "webkit_web_view_run_javascript");
+        if (run_fn) {
+            run_fn(g_webview, js, NULL, NULL, NULL);
         }
     }
     free(js);
@@ -416,6 +418,7 @@ static const char *ZUND_JS =
     "    dbg.innerHTML = '<svg class=\"zund-lw-ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><polyline points=\"4 17 10 11 4 5\"/><line x1=\"12\" y1=\"19\" x2=\"20\" y2=\"19\"/></svg><span>Debug / Env overrides</span>';\n"
     "    dbg.addEventListener('click', function(e){\n"
     "      e.stopPropagation();\n"
+    "      m.style.display = 'none';\n"
     "      openDebugModal();\n"
     "    });\n"
     "    m.appendChild(dbg);\n"
@@ -427,6 +430,7 @@ static const char *ZUND_JS =
     "    upd.innerHTML = '<svg class=\"zund-lw-ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><polyline points=\"23 4 23 10 17 10\"/><path d=\"M20.49 15a9 9 0 1 1-2.12-9.36L23 10\"/></svg><span>Check for updates</span>';\n"
     "    upd.addEventListener('click', function(e){\n"
     "      e.stopPropagation();\n"
+    "      m.style.display = 'none';\n"
     "      openUpdateModal();\n"
     "    });\n"
     "    m.appendChild(upd);\n"
@@ -436,7 +440,7 @@ static const char *ZUND_JS =
     "    if(old) old.remove();\n"
     "    var ov = document.createElement('div');\n"
     "    ov.id = 'zund-update-modal';\n"
-    "    ov.style.cssText = 'position:fixed;inset:0;z-index:2147483640;background:rgba(0,0,0,0.75);display:flex;align-items:center;justify-content:center;font-family:Inter,system-ui,sans-serif;';\n"
+    "    ov.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,0.75);display:flex;align-items:center;justify-content:center;font-family:Inter,system-ui,sans-serif;';\n"
     "    var card = document.createElement('div');\n"
     "    card.style.cssText = 'width:460px;max-width:92vw;background:#0a0a0c;border:1px solid #2c2c2c;border-radius:12px;padding:18px;color:#fff;box-shadow:0 20px 50px rgba(0,0,0,0.85);';\n"
     "    card.innerHTML = '<div style=\"display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;\"><strong style=\"font-size:14px;\">Updates</strong><button id=\"zu-x\" style=\"background:none;border:none;color:#888;font-size:18px;cursor:pointer;\">×</button></div>'\n"
@@ -485,7 +489,7 @@ static const char *ZUND_JS =
     "    ];\n"
     "    var ov = document.createElement('div');\n"
     "    ov.id = 'zund-debug-modal';\n"
-    "    ov.style.cssText = 'position:fixed;inset:0;z-index:2147483640;background:rgba(0,0,0,0.72);display:flex;align-items:center;justify-content:center;font-family:Inter,system-ui,sans-serif;';\n"
+    "    ov.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,0.72);display:flex;align-items:center;justify-content:center;font-family:Inter,system-ui,sans-serif;';\n"
     "    var card = document.createElement('div');\n"
     "    card.style.cssText = 'width:440px;max-width:92vw;background:#0a0a0c;border:1px solid #2c2c2c;border-radius:12px;padding:18px;color:#fff;box-shadow:0 20px 50px rgba(0,0,0,0.85);';\n"
     "    card.innerHTML = '<div style=\"display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;\"><strong style=\"font-size:14px;\">Debug / Env Overrides</strong><button id=\"zd-x\" style=\"background:none;border:none;color:#888;font-size:18px;cursor:pointer;\">×</button></div>'\n"
@@ -555,12 +559,6 @@ static const char *ZUND_JS =
     "        p.dataset.zundBranded = '1';\n"
     "      } else if(/vodka/i.test(t) && !/\\/vodka|vodka\\.exe|vodka-launcher/i.test(t)){\n"
     "        n.nodeValue = t.replace(/vodka/ig, 'ZÜNDER');\n"
-    "      } else if(/^updates$/i.test(txt.trim())){\n"
-    "        el.dataset.zundCardPatched = '1';\n"
-    "        el.addEventListener('click', function(e){\n"
-    "          e.preventDefault(); e.stopPropagation();\n"
-    "          openUpdateModal();\n"
-    "        }, true);\n"
     "      }\n"
     "    }\n"
     "  }\n"
@@ -596,6 +594,12 @@ static const char *ZUND_JS =
     "        el.addEventListener('click', function(e){\n"
     "          e.preventDefault(); e.stopPropagation();\n"
     "          try{ window.webkit.messageHandlers.zundAction.postMessage('open_url:https://github.com/sponsors/natriumtechnologies'); }catch(err){}\n"
+    "        }, true);\n"
+    "      } else if(/^updates$/i.test(txt.trim())){\n"
+    "        el.dataset.zundCardPatched = '1';\n"
+    "        el.addEventListener('click', function(e){\n"
+    "          e.preventDefault(); e.stopPropagation();\n"
+    "          openUpdateModal();\n"
     "        }, true);\n"
     "      }\n"
     "    }\n"
@@ -686,6 +690,18 @@ void *webkit_web_view_new_with_user_content_manager(void *ucm) {
     void *wv = real_fn ? real_fn(ucm) : NULL;
     if (wv) g_webview = wv;
     return wv;
+}
+
+void webkit_web_view_load_uri(void *wv, const char *uri) {
+    fn_wk_load_uri_t real_fn = (fn_wk_load_uri_t)dlsym(RTLD_NEXT, "webkit_web_view_load_uri");
+    if (wv) g_webview = wv;
+    if (real_fn) real_fn(wv, uri);
+}
+
+void *webkit_web_view_get_user_content_manager(void *wv) {
+    fn_wk_get_ucm_t real_fn = (fn_wk_get_ucm_t)dlsym(RTLD_NEXT, "webkit_web_view_get_user_content_manager");
+    if (wv) g_webview = wv;
+    return real_fn ? real_fn(wv) : NULL;
 }
 
 void gtk_window_set_title(void *window, const char *title) {
