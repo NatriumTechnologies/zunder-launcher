@@ -1,6 +1,6 @@
 # Zünder Launcher
 
-Linux-native launcher setup for GTA VI (`game_scarlett_master.exe`) with multi-backend switching (`LarpCity`, `Tequila`, `VODKA Classic`), custom theme, and a `Potato` fallback profile.
+Linux-native launcher setup for GTA VI (`game_scarlett_master.exe`) with multi-backend switching (`LarpCity`, `Tequila`, `VODKA Classic`), custom theme, and a `Potato` fallback profile. Ships no game files or runtime binaries and makes no runtime FPS claims (MIT licensed).
 
 ## Requirements
 
