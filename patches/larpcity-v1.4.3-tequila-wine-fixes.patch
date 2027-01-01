@@ -1,0 +1,38 @@
+diff --git a/crates/larp-gpu/src/descriptor.rs b/crates/larp-gpu/src/descriptor.rs
+index 9df3b8ca..b92442d9 100644
+--- a/crates/larp-gpu/src/descriptor.rs
++++ b/crates/larp-gpu/src/descriptor.rs
+@@ -1359,6 +1359,20 @@ fn normalize_placed_desc(unordered: bool, desc: &[u32; 16]) -> [u32; 16] {
+     if !unordered {
+         // Alignment padding between Shader4ComponentMapping (offset 8) and the 8-byte-aligned union (offset 16).
+         out[3] = 0;
++        // Quantize ResourceMinLODClamp to 1/4 mip steps (Tequila #506) to avoid view exhaustion under Wine.
++        let lod_idx = match desc[1] {
++            2 | 8 | 9 => Some(6),
++            3 | 10 => Some(8),
++            4 => Some(7),
++            5 => Some(9),
++            _ => None,
++        };
++        if let Some(idx) = lod_idx.filter(|&i| i < used) {
++            let v = f32::from_bits(out[idx]);
++            if v.is_finite() && v > 0.0 {
++                out[idx] = ((v * 4.0).round() * 0.25).to_bits();
++            }
++        }
+     }
+     out[10] = desc[10];
+     out[11] = desc[11];
+diff --git a/crates/larp-gpu/src/dlss.rs b/crates/larp-gpu/src/dlss.rs
+index c7122023..8b7c838d 100644
+--- a/crates/larp-gpu/src/dlss.rs
++++ b/crates/larp-gpu/src/dlss.rs
+@@ -1489,7 +1489,7 @@ fn hint_preset(
+ ) -> u32 {
+     match kind {
+         FeatureKind::SuperResolution => preset_for_mode(arch, override_preset, quality),
+-        FeatureKind::RayReconstruction => rr_preset.unwrap_or(RR_PRESET_DEFAULT),
++        FeatureKind::RayReconstruction => rr_preset.unwrap_or(RR_PRESET_D),
+     }
+ }
+ 
