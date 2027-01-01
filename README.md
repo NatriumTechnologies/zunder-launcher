@@ -35,7 +35,7 @@ zund-launcher
   - `F10` — In-game graphics & upscaler menu
   - `V` — Toggle first-person / third-person camera
 - **CLI shortcuts:** `gta6` (VODKA Classic, `--prepare` supported), `larp-gta6` (LarpCity), and `zund-update` (auto-updates Zünder, LarpCity, and Tequila, then relaunches).
-- **LarpCity Wine/RR patch:** [patches/larpcity-v1.4.3-tequila-wine-fixes.patch](patches/larpcity-v1.4.3-tequila-wine-fixes.patch) adds Tequila's `1/4`-mip `ResourceMinLODClamp` quantization (`#506`) and DLSS Ray Reconstruction `Auto → Preset D` default for custom `larp.exe` builds.
+- **LarpCity Wine/RR patch:** [patches/larpcity-v1.4.3-tequila-wine-fixes.patch](patches/larpcity-v1.4.3-tequila-wine-fixes.patch) adds Tequila's `1/4`-mip `ResourceMinLODClamp` quantization (`#506`), Wine command-list allocator recycling every 100 uses (`#515`, `LARP_PC_LIST_USES=0` to disable), `16×` anisotropic filtering on anisotropic static samplers (`#93`), and DLSS Ray Reconstruction `Auto → Preset D` default for custom `larp.exe` builds.
 - **Auto-updates:** Click **Updates** in the sidebar (or **Play ▾ → Check for updates**) to check and install the newest Zünder, LarpCity, and Tequila builds and automatically reopen Zünder (`VODKA Classic` is skipped since it was taken down).
 
 ## Troubleshooting

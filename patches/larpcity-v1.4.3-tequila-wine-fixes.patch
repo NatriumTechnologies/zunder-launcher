@@ -36,3 +36,54 @@ index c7122023..8b7c838d 100644
      }
  }
  
+diff --git a/crates/larp-gpu/src/host.rs b/crates/larp-gpu/src/host.rs
+index 4baa644c..10b052a2 100644
+--- a/crates/larp-gpu/src/host.rs
++++ b/crates/larp-gpu/src/host.rs
+@@ -1546,6 +1546,7 @@ mod ready {
+         pub(super) enhanced: Option<super::ID3D12GraphicsCommandList7>,
+         /// The copies its recording names, held until it has run.
+         held: Vec<Arc<crate::shadow::Shadow>>,
++        uses: u32,
+     }
+ 
+     impl Drop for Slot {
+@@ -1567,7 +1568,7 @@ mod ready {
+                 let list: ID3D12GraphicsCommandList = device.CreateCommandList(0, KINDS[kind], &allocator, None)?;
+                 (allocator, list)
+             };
+-            Ok(Self { kind, allocator, list, enhanced: None, held: Vec::new() })
++            Ok(Self { kind, allocator, list, enhanced: None, held: Vec::new(), uses: 0 })
+         }
+ 
+         /// Opens it again, closed and with the card done with it.
+@@ -1613,8 +1614,16 @@ mod ready {
+                 (pool.due(finished, copied), pool.reserve(MOST[kind]))
+             };
+             let mut open = Vec::with_capacity(due.len() + missing);
++            let wine_recycle = super::on_wine()
++                && !matches!(std::env::var("LARP_PC_LIST_USES").as_deref(), Ok("0" | "false" | "off"));
+             for mut slot in due {
+                 slot.held.clear();
++                slot.uses = slot.uses.saturating_add(1);
++                if wine_recycle && slot.uses >= 100 {
++                    drop(slot);
++                    missing += pool(kind).reserve(MOST[kind]);
++                    continue;
++                }
+                 match slot.reopen() {
+                     Ok(()) => open.push(slot),
+                     // (Dropped: one is made in its place at the next landing.)
+diff --git a/crates/larp-gpu/src/pipeline/samplers.rs b/crates/larp-gpu/src/pipeline/samplers.rs
+index dfdf49c4..b3b8cecb 100644
+--- a/crates/larp-gpu/src/pipeline/samplers.rs
++++ b/crates/larp-gpu/src/pipeline/samplers.rs
+@@ -697,7 +697,7 @@ fn sampler_desc(w: &Words) -> D3D12_STATIC_SAMPLER_DESC {
+         AddressV: D3D12_TEXTURE_ADDRESS_MODE(w[2] as i32),
+         AddressW: D3D12_TEXTURE_ADDRESS_MODE(w[3] as i32),
+         MipLODBias: f32::from_bits(w[4]),
+-        MaxAnisotropy: w[5],
++        MaxAnisotropy: if w[5] > 1 { 16 } else { w[5] },
+         ComparisonFunc: D3D12_COMPARISON_FUNC(w[6] as i32),
+         BorderColor: D3D12_STATIC_BORDER_COLOR(w[7] as i32),
+         MinLOD: f32::from_bits(w[8]),
