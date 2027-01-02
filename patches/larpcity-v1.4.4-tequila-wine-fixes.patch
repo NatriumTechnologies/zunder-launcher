@@ -1,0 +1,89 @@
+diff --git a/crates/larp-gpu/src/descriptor.rs b/crates/larp-gpu/src/descriptor.rs
+index 1998cbe2..c6e03c90 100644
+--- a/crates/larp-gpu/src/descriptor.rs
++++ b/crates/larp-gpu/src/descriptor.rs
+@@ -1448,6 +1448,20 @@ fn normalize_placed_desc(unordered: bool, desc: &[u32; 16]) -> [u32; 16] {
+     if !unordered {
+         // Alignment padding between Shader4ComponentMapping (offset 8) and the 8-byte-aligned union (offset 16).
+         out[3] = 0;
++        // Quantize ResourceMinLODClamp to 1/4 mip steps (Tequila #506) to avoid view exhaustion under Wine.
++        let lod_idx = match desc[1] {
++            2 | 8 | 9 => Some(6),
++            3 | 10 => Some(8),
++            4 => Some(7),
++            5 => Some(9),
++            _ => None,
++        };
++        if let Some(idx) = lod_idx.filter(|&i| i < used) {
++            let v = f32::from_bits(out[idx]);
++            if v.is_finite() && v > 0.0 {
++                out[idx] = ((v * 4.0).round() * 0.25).to_bits();
++            }
++        }
+     }
+     out[10] = desc[10];
+     out[11] = desc[11];
+diff --git a/crates/larp-gpu/src/dlss.rs b/crates/larp-gpu/src/dlss.rs
+index ec5e53a0..0521fd82 100644
+--- a/crates/larp-gpu/src/dlss.rs
++++ b/crates/larp-gpu/src/dlss.rs
+@@ -1672,7 +1672,7 @@ fn hint_preset(
+         FeatureKind::RayReconstruction => match rr_preset {
+             Some(preset) => preset,
+             None if rr_performance_f(driver) && matches!(quality, PQ_MAX_PERF | PQ_ULTRA_PERFORMANCE) => RR_PRESET_F,
+-            None => RR_PRESET_DEFAULT,
++            None => RR_PRESET_D,
+         },
+     }
+ }
+diff --git a/crates/larp-gpu/src/host.rs b/crates/larp-gpu/src/host.rs
+index de411c42..83adb4ea 100644
+--- a/crates/larp-gpu/src/host.rs
++++ b/crates/larp-gpu/src/host.rs
+@@ -1657,6 +1657,7 @@ mod ready {
+         pub(super) enhanced: Option<super::ID3D12GraphicsCommandList7>,
+         /// The copies its recording names, held until it has run.
+         held: Vec<Arc<crate::shadow::Shadow>>,
++        uses: u32,
+     }
+ 
+     impl Drop for Slot {
+@@ -1678,7 +1679,7 @@ mod ready {
+                 let list: ID3D12GraphicsCommandList = device.CreateCommandList(0, KINDS[kind], &allocator, None)?;
+                 (allocator, list)
+             };
+-            Ok(Self { kind, allocator, list, enhanced: None, held: Vec::new() })
++            Ok(Self { kind, allocator, list, enhanced: None, held: Vec::new(), uses: 0 })
+         }
+ 
+         /// Opens it again, closed and with the card done with it.
+@@ -1724,8 +1725,16 @@ mod ready {
+                 (pool.due(finished, copied), pool.reserve(MOST[kind]))
+             };
+             let mut open = Vec::with_capacity(due.len() + missing);
++            let wine_recycle = super::on_wine()
++                && !matches!(std::env::var("LARP_PC_LIST_USES").as_deref(), Ok("0" | "false" | "off"));
+             for mut slot in due {
+                 slot.held.clear();
++                slot.uses = slot.uses.saturating_add(1);
++                if wine_recycle && slot.uses >= 100 {
++                    drop(slot);
++                    missing += pool(kind).reserve(MOST[kind]);
++                    continue;
++                }
+                 match slot.reopen() {
+                     Ok(()) => open.push(slot),
+                     // (Dropped: one is made in its place at the next landing.)
+diff --git a/crates/larp-gpu/src/pipeline/samplers.rs b/crates/larp-gpu/src/pipeline/samplers.rs
+index dfdf49c4..b3b8cecb 100644
+--- a/crates/larp-gpu/src/pipeline/samplers.rs
++++ b/crates/larp-gpu/src/pipeline/samplers.rs
+@@ -697,7 +697,7 @@ fn sampler_desc(w: &Words) -> D3D12_STATIC_SAMPLER_DESC {
+         AddressV: D3D12_TEXTURE_ADDRESS_MODE(w[2] as i32),
+         AddressW: D3D12_TEXTURE_ADDRESS_MODE(w[3] as i32),
+         MipLODBias: f32::from_bits(w[4]),
+-        MaxAnisotropy: w[5],
++        MaxAnisotropy: if w[5] > 1 { 16 } else { w[5] },
+         ComparisonFunc: D3D12_COMPARISON_FUNC(w[6] as i32),
+         BorderColor: D3D12_STATIC_BORDER_COLOR(w[7] as i32),
+         MinLOD: f32::from_bits(w[8]),
